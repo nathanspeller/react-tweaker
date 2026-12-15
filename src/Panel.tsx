@@ -114,7 +114,7 @@ export function Panel() {
             <div key={group || "_"}>
               {group && <div style={s.group}>{group}</div>}
               {items.map((e) => (
-                <Row key={e.key} entry={e} />
+                <Row key={e.id} entry={e} />
               ))}
             </div>
           ))}
@@ -125,7 +125,7 @@ export function Panel() {
 }
 
 function Row({ entry }: { entry: TweakEntry }) {
-  const { key, value, initial, options } = entry;
+  const { id, key, value, initial, options } = entry;
   const changed = !Object.is(value, initial);
   return (
     <div style={s.row}>
@@ -141,7 +141,7 @@ function Row({ entry }: { entry: TweakEntry }) {
       </span>
       <button
         style={{ ...s.reset, visibility: changed ? "visible" : "hidden" }}
-        onClick={() => store.reset(key)}
+        onClick={() => store.reset(id)}
         title={`Reset ${key} to ${String(initial)}`}
         aria-label={`Reset ${key}`}
         tabIndex={changed ? 0 : -1}
@@ -153,8 +153,8 @@ function Row({ entry }: { entry: TweakEntry }) {
 }
 
 function Control({ entry }: { entry: TweakEntry }) {
-  const { key, value, initial, options } = entry;
-  const set = (v: TweakValue) => store.set(key, v);
+  const { id, value, initial, options } = entry;
+  const set = (v: TweakValue) => store.set(id, v);
 
   if (options.options) {
     return (

@@ -1,6 +1,6 @@
 {
   "name": "react-tweaker",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Throwaway, draggable dev panel for tuning React values live. Swap useState for useTweak. Compiles to plain useState in production.",
   "repository": {
     "type": "git",

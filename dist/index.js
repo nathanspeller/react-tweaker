@@ -4,6 +4,9 @@
 import { useCallback, useEffect as useEffect2, useRef as useRef2, useSyncExternalStore as useSyncExternalStore2 } from "react";
 
 // src/store.ts
+function entryId(key, group) {
+  return group ? `${group} / ${key}` : key;
+}
 var entries = /* @__PURE__ */ new Map();
 var listeners = /* @__PURE__ */ new Set();
 var snapshot = [];
@@ -22,48 +25,53 @@ var store = {
   },
   getSnapshot: () => snapshot,
   /** Current value, falling back to a remembered value before (re)registration. */
-  read(key, initial) {
-    const e = entries.get(key);
+  read(id, initial) {
+    const e = entries.get(id);
     if (e) return e.value;
-    const m = memory.get(key);
+    const m = memory.get(id);
     return m && Object.is(m.initial, initial) ? m.value : initial;
   },
-  register(key, initial, options) {
-    const existing = entries.get(key);
+  register(id, key, initial, options) {
+    const existing = entries.get(id);
     if (existing) {
       existing.refs++;
       existing.options = options;
       return;
     }
-    const remembered = memory.get(key);
+    const remembered = memory.get(id);
     const value = remembered && Object.is(remembered.initial, initial) ? remembered.value : initial;
     const order = remembered ? remembered.order : counter++;
-    entries.set(key, { key, value, initial, options, refs: 1, order });
+    entries.set(id, { id, key, value, initial, options, refs: 1, order });
     emit();
   },
-  unregister(key) {
-    const e = entries.get(key);
+  unregister(id) {
+    const e = entries.get(id);
     if (!e) return;
     if (--e.refs <= 0) {
-      memory.set(key, { initial: e.initial, value: e.value, order: e.order });
-      entries.delete(key);
+      memory.set(id, { initial: e.initial, value: e.value, order: e.order });
+      entries.delete(id);
       emit();
     }
   },
-  set(key, value) {
-    const e = entries.get(key);
+  set(id, value) {
+    const e = entries.get(id);
     if (!e || Object.is(e.value, value)) return;
-    entries.set(key, { ...e, value });
+    entries.set(id, { ...e, value });
     emit();
   },
-  reset(key) {
+  reset(id) {
     for (const e of entries.values()) {
-      if (key === void 0 || e.key === key) entries.set(e.key, { ...e, value: e.initial });
+      if (id === void 0 || e.id === id) entries.set(e.id, { ...e, value: e.initial });
     }
     emit();
   },
   values() {
-    return Object.fromEntries(snapshot.map((e) => [e.key, e.value]));
+    return Object.fromEntries(
+      snapshot.map((e) => [
+        e.id,
+        e.options.formatUnit && e.options.unit && typeof e.value === "number" ? `${e.value}${e.options.unit}` : e.value
+      ])
+    );
   }
 };
 
@@ -172,12 +180,12 @@ function Panel() {
     ),
     !collapsed && /* @__PURE__ */ jsx("div", { style: s.body, children: [...groups].map(([group, items]) => /* @__PURE__ */ jsxs("div", { children: [
       group && /* @__PURE__ */ jsx("div", { style: s.group, children: group }),
-      items.map((e) => /* @__PURE__ */ jsx(Row, { entry: e }, e.key))
+      items.map((e) => /* @__PURE__ */ jsx(Row, { entry: e }, e.id))
     ] }, group || "_")) })
   ] });
 }
 function Row({ entry }) {
-  const { key, value, initial, options } = entry;
+  const { id, key, value, initial, options } = entry;
   const changed = !Object.is(value, initial);
   return /* @__PURE__ */ jsxs("div", { style: s.row, children: [
     /* @__PURE__ */ jsx(
@@ -196,7 +204,7 @@ function Row({ entry }) {
       "button",
       {
         style: { ...s.reset, visibility: changed ? "visible" : "hidden" },
-        onClick: () => store.reset(key),
+        onClick: () => store.reset(id),
         title: `Reset ${key} to ${String(initial)}`,
         "aria-label": `Reset ${key}`,
         tabIndex: changed ? 0 : -1,
@@ -206,8 +214,8 @@ function Row({ entry }) {
   ] });
 }
 function Control({ entry }) {
-  const { key, value, initial, options } = entry;
-  const set = (v) => store.set(key, v);
+  const { id, value, initial, options } = entry;
+  const set = (v) => store.set(id, v);
   if (options.options) {
     return /* @__PURE__ */ jsx(
       "select",
@@ -407,36 +415,205 @@ try {
   isProduction = process.env.NODE_ENV === "production";
 } catch {
 }
+var CSS_UNIT_RE = /^(-?\d*\.?\d+)(px|rem|em|%|vh|vw|vmin|vmax|ch|s|ms|deg)$/;
+var UNITLESS_CSS = /* @__PURE__ */ new Set([
+  "opacity",
+  "z-index",
+  "font-weight",
+  "line-height",
+  "flex",
+  "flex-grow",
+  "flex-shrink",
+  "order",
+  "scale"
+]);
+function toKebab(prop) {
+  return prop.startsWith("--") ? prop : prop.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`);
+}
+function unpackItem(item) {
+  return Array.isArray(item) ? [item[0], item[1] ?? {}] : [item, {}];
+}
+var cssBindings = /* @__PURE__ */ new Map();
+var styleEl = null;
+var unsubCss = null;
+function renderCSS() {
+  if (!styleEl) return;
+  const bySelector = /* @__PURE__ */ new Map();
+  for (const b of cssBindings.values()) {
+    const val = store.read(b.id, b.initial);
+    const formatted = typeof val === "number" && b.unit ? `${val}${b.unit}` : String(val);
+    const decls = bySelector.get(b.selector);
+    const decl = `  ${b.cssProp}: ${formatted};`;
+    if (decls) decls.push(decl);
+    else bySelector.set(b.selector, [decl]);
+  }
+  let css = "";
+  for (const [sel, decls] of bySelector) {
+    css += `${sel} {
+${decls.join("\n")}
+}
+`;
+  }
+  styleEl.textContent = css;
+}
+function retainCSSBinding(binding) {
+  const k = `${binding.selector}\0${binding.cssProp}`;
+  const existing = cssBindings.get(k);
+  if (existing) {
+    existing.refs++;
+  } else {
+    cssBindings.set(k, { ...binding, refs: 1 });
+  }
+  if (!styleEl && typeof document !== "undefined") {
+    styleEl = document.createElement("style");
+    styleEl.setAttribute("data-react-tweaker-css", "");
+    document.head.appendChild(styleEl);
+    unsubCss = store.subscribe(renderCSS);
+  }
+  renderCSS();
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    const b = cssBindings.get(k);
+    if (!b) return;
+    if (--b.refs <= 0) cssBindings.delete(k);
+    if (cssBindings.size === 0) {
+      unsubCss?.();
+      unsubCss = null;
+      styleEl?.remove();
+      styleEl = null;
+    } else {
+      renderCSS();
+    }
+  };
+}
 function useTweak(key, initial, options = {}) {
   const optionsRef = useRef2(options);
   optionsRef.current = options;
+  const id = entryId(key, options.group);
   useEffect2(() => {
     if (isProduction) return;
-    store.register(key, initial, optionsRef.current);
+    store.register(id, key, initial, optionsRef.current);
     const release = retainPanel();
     return () => {
-      store.unregister(key);
+      store.unregister(id);
       release();
     };
-  }, [key, initial]);
+  }, [id, key, initial]);
   const value = useSyncExternalStore2(
     store.subscribe,
-    () => store.read(key, initial),
+    () => store.read(id, initial),
     () => initial
   );
   const setValue = useCallback(
     (next) => {
-      const prev = store.read(key, initial);
-      store.set(key, typeof next === "function" ? next(prev) : next);
+      const prev = store.read(id, initial);
+      store.set(id, typeof next === "function" ? next(prev) : next);
     },
-    [key, initial]
+    [id, initial]
   );
   return [value, setValue];
+}
+function useTweaks(spec, group) {
+  const specRef = useRef2(spec);
+  specRef.current = spec;
+  const cacheRef = useRef2(null);
+  const sig = Object.keys(spec).join("\0");
+  useEffect2(() => {
+    if (isProduction) return;
+    const ids = [];
+    for (const [key, item] of Object.entries(specRef.current)) {
+      const [initial, rawOpts] = unpackItem(item);
+      const opts = group && !rawOpts.group ? { ...rawOpts, group } : rawOpts;
+      const id = entryId(key, opts.group);
+      store.register(id, key, initial, opts);
+      ids.push(id);
+    }
+    const release = retainPanel();
+    return () => {
+      for (const id of ids) store.unregister(id);
+      release();
+    };
+  }, [sig, group]);
+  const getSnapshot = () => {
+    const prev = cacheRef.current;
+    let changed = !prev;
+    const next = {};
+    for (const [key, item] of Object.entries(specRef.current)) {
+      const [initial, rawOpts] = unpackItem(item);
+      const opts = group && !rawOpts.group ? { ...rawOpts, group } : rawOpts;
+      const id = entryId(key, opts.group);
+      const val = store.read(id, initial);
+      next[key] = val;
+      if (prev && !Object.is(prev[key], val)) changed = true;
+    }
+    if (!changed && prev && Object.keys(prev).length === Object.keys(next).length) {
+      return prev;
+    }
+    cacheRef.current = next;
+    return next;
+  };
+  const getServerSnapshot = () => {
+    const next = {};
+    for (const [key, item] of Object.entries(specRef.current)) {
+      next[key] = unpackItem(item)[0];
+    }
+    return next;
+  };
+  return useSyncExternalStore2(store.subscribe, getSnapshot, getServerSnapshot);
+}
+function useTweakCSS(rules) {
+  const rulesRef = useRef2(rules);
+  rulesRef.current = rules;
+  const sig = Object.entries(rules).map(([sel, decls]) => `${sel}:${Object.keys(decls).join(",")}`).join(";");
+  useEffect2(() => {
+    if (isProduction) return;
+    const cleanups = [];
+    for (const [selector, decls] of Object.entries(rulesRef.current)) {
+      for (const [prop, item] of Object.entries(decls)) {
+        const [rawInitial, rawOpts] = unpackItem(item);
+        const cssProp = toKebab(prop);
+        const group = rawOpts.group ?? selector;
+        let initial = rawInitial;
+        let unit = rawOpts.unit ?? "";
+        if (typeof rawInitial === "string") {
+          const m = CSS_UNIT_RE.exec(rawInitial.trim());
+          if (m) {
+            initial = Number(m[1]);
+            unit = unit || m[2];
+          }
+        } else if (typeof rawInitial === "number" && !unit && !UNITLESS_CSS.has(cssProp)) {
+          unit = "px";
+        }
+        const opts = {
+          ...rawOpts,
+          group,
+          unit: unit || void 0,
+          formatUnit: Boolean(unit)
+        };
+        const id = entryId(cssProp, group);
+        store.register(id, cssProp, initial, opts);
+        const releaseCss = retainCSSBinding({ selector, cssProp, id, initial, unit });
+        cleanups.push(() => {
+          releaseCss();
+          store.unregister(id);
+        });
+      }
+    }
+    const releasePanel = retainPanel();
+    return () => {
+      for (const fn of cleanups) fn();
+      releasePanel();
+    };
+  }, [sig]);
 }
 function getTweakValues() {
   return store.values();
 }
 export {
   getTweakValues,
-  useTweak
+  useTweak,
+  useTweakCSS,
+  useTweaks
 };

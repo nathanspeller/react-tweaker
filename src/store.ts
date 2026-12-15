@@ -15,15 +15,22 @@ export interface TweakOptions<T extends TweakValue = TweakValue> {
   unit?: string;
   /** Group heading in the panel. */
   group?: string;
+  /** Internal: append unit in Copy/values() output (used by useTweakCSS). */
+  formatUnit?: boolean;
 }
 
 export interface TweakEntry {
+  id: string;
   key: string;
   value: TweakValue;
   initial: TweakValue;
   options: TweakOptions;
   refs: number;
   order: number;
+}
+
+export function entryId(key: string, group?: string): string {
+  return group ? `${group} / ${key}` : key;
 }
 
 type Listener = () => void;
@@ -49,47 +56,54 @@ export const store = {
   },
   getSnapshot: () => snapshot,
   /** Current value, falling back to a remembered value before (re)registration. */
-  read(key: string, initial: TweakValue): TweakValue {
-    const e = entries.get(key);
+  read(id: string, initial: TweakValue): TweakValue {
+    const e = entries.get(id);
     if (e) return e.value;
-    const m = memory.get(key);
+    const m = memory.get(id);
     return m && Object.is(m.initial, initial) ? m.value : initial;
   },
-  register(key: string, initial: TweakValue, options: TweakOptions) {
-    const existing = entries.get(key);
+  register(id: string, key: string, initial: TweakValue, options: TweakOptions) {
+    const existing = entries.get(id);
     if (existing) {
       existing.refs++;
       existing.options = options;
       return;
     }
-    const remembered = memory.get(key);
+    const remembered = memory.get(id);
     const value = remembered && Object.is(remembered.initial, initial) ? remembered.value : initial;
     const order = remembered ? remembered.order : counter++;
-    entries.set(key, { key, value, initial, options, refs: 1, order });
+    entries.set(id, { id, key, value, initial, options, refs: 1, order });
     emit();
   },
-  unregister(key: string) {
-    const e = entries.get(key);
+  unregister(id: string) {
+    const e = entries.get(id);
     if (!e) return;
     if (--e.refs <= 0) {
-      memory.set(key, { initial: e.initial, value: e.value, order: e.order });
-      entries.delete(key);
+      memory.set(id, { initial: e.initial, value: e.value, order: e.order });
+      entries.delete(id);
       emit();
     }
   },
-  set(key: string, value: TweakValue) {
-    const e = entries.get(key);
+  set(id: string, value: TweakValue) {
+    const e = entries.get(id);
     if (!e || Object.is(e.value, value)) return;
-    entries.set(key, { ...e, value });
+    entries.set(id, { ...e, value });
     emit();
   },
-  reset(key?: string) {
+  reset(id?: string) {
     for (const e of entries.values()) {
-      if (key === undefined || e.key === key) entries.set(e.key, { ...e, value: e.initial });
+      if (id === undefined || e.id === id) entries.set(e.id, { ...e, value: e.initial });
     }
     emit();
   },
   values(): Record<string, TweakValue> {
-    return Object.fromEntries(snapshot.map((e) => [e.key, e.value]));
+    return Object.fromEntries(
+      snapshot.map((e) => [
+        e.id,
+        e.options.formatUnit && e.options.unit && typeof e.value === "number"
+          ? `${e.value}${e.options.unit}`
+          : e.value,
+      ]),
+    );
   },
 };

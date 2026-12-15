@@ -1,7 +1,10 @@
 import * as react from 'react';
-export { a as TweakOptions, T as TweakValue } from './store-8mV-M91d.js';
+import { CSSTweakRules, TweakSpec, TweakValues } from './index.js';
+export { TweakOptions, TweakSpecItem, TweakValue } from './index.js';
 
 declare function useTweak<T>(_key: string, initial: T, _options?: unknown): [T, react.Dispatch<react.SetStateAction<T>>];
+declare function useTweaks<S extends TweakSpec>(spec: S, _group?: string): TweakValues<S>;
+declare function useTweakCSS(_rules: CSSTweakRules): void;
 declare function getTweakValues(): Record<string, never>;
 
-export { getTweakValues, useTweak };
+export { CSSTweakRules, TweakSpec, TweakValues, getTweakValues, useTweak, useTweakCSS, useTweaks };

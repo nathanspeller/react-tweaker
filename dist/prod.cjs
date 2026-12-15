@@ -22,12 +22,24 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 var prod_exports = {};
 __export(prod_exports, {
   getTweakValues: () => getTweakValues,
-  useTweak: () => useTweak
+  useTweak: () => useTweak,
+  useTweakCSS: () => useTweakCSS,
+  useTweaks: () => useTweaks
 });
 module.exports = __toCommonJS(prod_exports);
 var import_react = require("react");
 function useTweak(_key, initial, _options) {
   return (0, import_react.useState)(initial);
+}
+function useTweaks(spec, _group) {
+  const out = {};
+  for (const k in spec) {
+    const v = spec[k];
+    out[k] = Array.isArray(v) ? v[0] : v;
+  }
+  return out;
+}
+function useTweakCSS(_rules) {
 }
 function getTweakValues() {
   return {};
@@ -35,5 +47,7 @@ function getTweakValues() {
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
   getTweakValues,
-  useTweak
+  useTweak,
+  useTweakCSS,
+  useTweaks
 });
