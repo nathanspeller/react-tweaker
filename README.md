@@ -53,8 +53,9 @@ It's safe to leave installed. Production builds resolve the package's `productio
 
 1. If `react-tweaker` isn't in the project's devDependencies, install it with the GitHub command above. Leave it installed afterwards.
 2. For each value to tune, replace the hard-coded literal or `useState` with `useTweak("<label>", <current value>, { ...range })`. Use short labels and `group` for related values. Don't write any panel UI.
-3. Ask the user to tune the values, click **Copy**, and paste the JSON back.
-4. Bake the pasted values into the code as literals (or back into `useState`), delete every `useTweak` call and the import, then confirm with `grep -rn "useTweak" src` that none remain.
+3. For a value in a CSS file, set a custom property from the tweak and read it with the original as fallback: `var(--cta-bg, #6366f1)`.
+4. Ask the user to tune the values, click **Copy**, and paste the JSON back.
+5. Write the pasted values into the code as literals (or back into `useState`) and delete every `useTweak` call, the import and the custom properties. `grep -rn useTweak` finds anything left over.
 
 ## Developing
 
