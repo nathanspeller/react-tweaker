@@ -426,10 +426,16 @@ function retainPanel() {
 }
 
 // src/index.ts
+var isProduction = false;
+try {
+  isProduction = process.env.NODE_ENV === "production";
+} catch {
+}
 function useTweak(key, initial, options = {}) {
   const optionsRef = (0, import_react3.useRef)(options);
   optionsRef.current = options;
   (0, import_react3.useEffect)(() => {
+    if (isProduction) return;
     store.register(key, initial, optionsRef.current);
     const release = retainPanel();
     return () => {

@@ -1,7 +1,7 @@
 {
   "name": "react-tweaker",
-  "version": "0.1.0",
-  "description": "Throwaway, draggable dev panel for tuning React values live. Swap useState for useTweak.",
+  "version": "0.2.0",
+  "description": "Throwaway, draggable dev panel for tuning React values live. Swap useState for useTweak. Compiles to plain useState in production.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/nathanspeller/react-tweaker.git"
@@ -13,6 +13,14 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
+      "production": {
+        "import": "./dist/prod.js",
+        "require": "./dist/prod.cjs"
+      },
+      "development": {
+        "import": "./dist/index.js",
+        "require": "./dist/index.cjs"
+      },
       "import": "./dist/index.js",
       "require": "./dist/index.cjs"
     }

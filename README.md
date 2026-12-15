@@ -44,15 +44,17 @@ Requires React 18+. With the Next.js App Router, call `useTweak` only in client 
 
 ## Production
 
-Nothing here guards against production. The agent removes every `useTweak` call and the import when tuning ends (see below). Use `grep -rn "react-tweaker" src` to confirm none are left, then uninstall the package.
+It's safe to leave installed. Production builds resolve the package's `production` export, where `useTweak` is plain `useState` and there is no panel or store (about 200 bytes). Vite and webpack/Next.js pick that export automatically. Other bundlers get the full build, which still never mounts the panel when `process.env.NODE_ENV` is `"production"`.
+
+- **Unused:** nothing from the package is bundled.
+- **A forgotten `useTweak` call:** ships as `useState(initial)`, with no panel.
 
 ## For the /tweak skill (agent instructions)
 
-1. If `react-tweaker` isn't in the project's devDependencies, install it with the GitHub command above.
+1. If `react-tweaker` isn't in the project's devDependencies, install it with the GitHub command above. Leave it installed afterwards.
 2. For each value to tune, replace the hard-coded literal or `useState` with `useTweak("<label>", <current value>, { ...range })`. Use short labels and `group` for related values. Don't write any panel UI.
 3. Ask the user to tune the values, click **Copy**, and paste the JSON back.
-4. Bake the pasted values into the code as literals (or back into `useState`), delete every `useTweak` call and the import, then confirm with `grep -rn "react-tweaker" src` that none remain.
-5. Run `npm uninstall react-tweaker`.
+4. Bake the pasted values into the code as literals (or back into `useState`), delete every `useTweak` call and the import, then confirm with `grep -rn "useTweak" src` that none remain.
 
 ## Developing
 

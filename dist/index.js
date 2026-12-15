@@ -402,10 +402,16 @@ function retainPanel() {
 }
 
 // src/index.ts
+var isProduction = false;
+try {
+  isProduction = process.env.NODE_ENV === "production";
+} catch {
+}
 function useTweak(key, initial, options = {}) {
   const optionsRef = useRef2(options);
   optionsRef.current = options;
   useEffect2(() => {
+    if (isProduction) return;
     store.register(key, initial, optionsRef.current);
     const release = retainPanel();
     return () => {

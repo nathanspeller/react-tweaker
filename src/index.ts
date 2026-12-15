@@ -4,6 +4,14 @@ import { store } from "./store";
 import type { TweakOptions, TweakValue } from "./store";
 import { retainPanel } from "./mount";
 
+// Fallback for bundlers that ignore the "production" export condition:
+// bundlers inline process.env.NODE_ENV, so the panel never mounts in prod.
+declare const process: { env: { NODE_ENV?: string } };
+let isProduction = false;
+try {
+  isProduction = process.env.NODE_ENV === "production";
+} catch {}
+
 export type { TweakOptions, TweakValue } from "./store";
 
 /**
@@ -45,6 +53,7 @@ export function useTweak(
   optionsRef.current = options;
 
   useEffect(() => {
+    if (isProduction) return;
     store.register(key, initial, optionsRef.current);
     const release = retainPanel();
     return () => {

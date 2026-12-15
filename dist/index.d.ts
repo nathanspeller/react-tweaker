@@ -1,22 +1,5 @@
 import { Dispatch, SetStateAction } from 'react';
-
-type TweakValue = number | string | boolean;
-interface TweakOptions<T extends TweakValue = TweakValue> {
-    /** Slider minimum (numbers). Defaults from the initial value. */
-    min?: number;
-    /** Slider maximum (numbers). Defaults from the initial value. */
-    max?: number;
-    /** Slider step (numbers). Defaults to 1 for integers, 0.01 otherwise. */
-    step?: number;
-    /** Render a select with these choices. */
-    options?: readonly T[];
-    /** Force a color picker for a string value (auto-detected for #hex). */
-    color?: boolean;
-    /** Unit shown after the value, e.g. "px", "ms", "%". */
-    unit?: string;
-    /** Group heading in the panel. */
-    group?: string;
-}
+import { T as TweakValue, a as TweakOptions } from './store-8mV-M91d.js';
 
 /**
  * Drop-in replacement for useState that also shows the value in a floating,
@@ -36,4 +19,4 @@ declare function useTweak(key: string, initial: string, options?: TweakOptions<s
 /** Snapshot of every mounted tweak, keyed by label. Same data as the panel's Copy button. */
 declare function getTweakValues(): Record<string, TweakValue>;
 
-export { type TweakOptions, type TweakValue, getTweakValues, useTweak };
+export { TweakOptions, TweakValue, getTweakValues, useTweak };
